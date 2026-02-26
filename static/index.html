@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Philadelphia Inspector Priority Dashboard</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <header class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">City of Philadelphia</p>
+        <h1>Philadelphia Housing Inspector Priority Dashboard</h1>
+        <p>
+          Predictive 24-month early-warning model to help Philadelphia teams intervene before major building failures,
+          using complaint burden, inspections, licenses, and health/safety risk signals.
+        </p>
+      </div>
+    </header>
+
+    <main id="main-content" class="layout">
+      <section class="card full" aria-label="Inspector priority list">
+        <div class="section-head">
+          <h2>Priority List</h2>
+          <p id="status" class="muted" aria-live="polite"></p>
+        </div>
+        <h3>Dashboard Filters</h3>
+        <div class="control-grid">
+          <label>
+            Review Window (months)
+            <input id="months" type="number" min="1" max="36" value="24" />
+          </label>
+          <label>
+            Priority Filter
+            <select id="priority-filter" aria-label="Filter by priority">
+              <option value="ALL">All priorities</option>
+              <option value="Criterial">Criterial</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </label>
+          <label>
+            Minimum Score
+            <input id="min-score-filter" type="number" min="0" max="100" value="0" />
+          </label>
+          <label>
+            Property Search
+            <input id="search-filter" type="search" placeholder="Address, city, ZIP" />
+          </label>
+          <label>
+            Sort By
+            <select id="sort-by">
+              <option value="priority">Priority</option>
+              <option value="property">Property (A-Z)</option>
+              <option value="score">Score</option>
+              <option value="primary_issue">Primary Issue</option>
+              <option value="complaints_per_unit">Complaints per Unit</option>
+              <option id="sort-repeat-violations-option" value="repeat_violations">Repeat Violations</option>
+              <option value="open_case_days">Open Case Age</option>
+            </select>
+          </label>
+          <label>
+            Sort Direction
+            <select id="sort-dir">
+              <option value="desc">Highest First</option>
+              <option value="asc">Lowest First</option>
+            </select>
+          </label>
+          <label>
+            Rows Per Page
+            <select id="rows-per-page">
+              <option value="10" selected>10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+        </div>
+        <div class="inline-actions">
+          <button id="refresh-dashboard" type="button" class="secondary">Refresh</button>
+        </div>
+        <div class="issue-tabs" role="group" aria-label="Filter by primary issue">
+          <button type="button" class="issue-tab active" data-issue-filter="ALL" aria-pressed="true">All</button>
+          <button type="button" class="issue-tab" data-issue-filter="heat" aria-pressed="false">Heat</button>
+          <button type="button" class="issue-tab" data-issue-filter="structural" aria-pressed="false">Structural</button>
+          <button type="button" class="issue-tab" data-issue-filter="pests" aria-pressed="false">Pests</button>
+          <button type="button" class="issue-tab" data-issue-filter="utilities" aria-pressed="false">Utilities/Water</button>
+          <button type="button" class="issue-tab" data-issue-filter="vacancy" aria-pressed="false">Vacancy/Blight</button>
+          <button type="button" class="issue-tab" data-issue-filter="landlord" aria-pressed="false">Landlord Responsiveness</button>
+          <button type="button" class="issue-tab" data-issue-filter="other" aria-pressed="false">Other</button>
+        </div>
+        <p id="period" class="muted" aria-live="polite"></p>
+        <div class="table-wrap">
+          <table id="priority-table">
+            <caption>
+              Properties ranked for inspection urgency. Use row actions to add findings or view complete property profiles.
+            </caption>
+            <thead>
+              <tr>
+                <th data-sort-col="priority" aria-sort="none">
+                  <button type="button" class="table-sort-btn" data-sort-key="priority" data-sort-label="Priority">
+                    Priority <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th data-sort-col="property" aria-sort="none">
+                  <button type="button" class="table-sort-btn" data-sort-key="property" data-sort-label="Property">
+                    Property <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th data-sort-col="score" aria-sort="none">
+                  <div class="th-inline">
+                    <button type="button" class="table-sort-btn" data-sort-key="score" data-sort-label="Score">
+                      Score (0-100) <span class="sort-indicator" aria-hidden="true"></span>
+                    </button>
+                    <button
+                      id="score-info-button"
+                      type="button"
+                      class="icon-button secondary"
+                      aria-label="How the score is calculated"
+                      aria-expanded="false"
+                      aria-describedby="score-help-text"
+                    >i</button>
+                    <span id="score-help-text" class="sr-only">Opens score formula details</span>
+                  </div>
+                </th>
+                <th data-sort-col="complaints_per_unit" aria-sort="none">
+                  <button type="button" class="table-sort-btn" data-sort-key="complaints_per_unit" data-sort-label="Complaints per unit">
+                    Complaints/Unit <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th data-sort-col="primary_issue" aria-sort="none">
+                  <button type="button" class="table-sort-btn" data-sort-key="primary_issue" data-sort-label="Primary issue">
+                    Primary Issue <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th id="repeat-violations-header" data-sort-col="repeat_violations" aria-sort="none">
+                  <button type="button" class="table-sort-btn" data-sort-key="repeat_violations" data-sort-label="Repeat violations">
+                    Repeat Violations <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th data-sort-col="open_case_days" aria-sort="none">
+                  <button type="button" class="table-sort-btn" data-sort-key="open_case_days" data-sort-label="Open case age">
+                    Open Case Age <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="inline-actions pager">
+          <button id="prev-page" type="button" class="secondary">Previous</button>
+          <p id="page-indicator" class="muted" aria-live="polite">Page 1 of 1</p>
+          <button id="next-page" type="button" class="secondary">Next</button>
+        </div>
+      </section>
+    </main>
+
+    <div id="property-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="property-modal-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="property-modal-title">Property Profile</h2>
+          <button id="close-property-modal" type="button" class="secondary">Close</button>
+        </div>
+        <div id="property-modal-body"></div>
+      </div>
+    </div>
+
+    <div id="finding-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="finding-modal-title">
+      <div class="modal-card narrow">
+        <div class="modal-head">
+          <h2 id="finding-modal-title">Add Finding</h2>
+          <button id="close-finding-modal" type="button" class="secondary">Close</button>
+        </div>
+        <p id="finding-target" class="muted"></p>
+        <form id="finding-form" class="stack">
+          <input type="hidden" name="property_id" id="finding-property-id" />
+          <label>
+            Finding Type
+            <input name="finding_type" required />
+          </label>
+          <div class="row">
+            <label>
+              Severity (1-5)
+              <input name="severity" type="number" min="1" max="5" required />
+            </label>
+            <label>
+              Finding Date (optional)
+              <input name="finding_date" type="date" />
+            </label>
+          </div>
+          <label>
+            Summary
+            <textarea name="summary" rows="4" required></textarea>
+          </label>
+          <button type="submit">Save Finding</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="summary-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="summary-modal-title">
+      <div class="modal-card narrow">
+        <div class="modal-head">
+          <h2 id="summary-modal-title">Property Summary</h2>
+          <div class="modal-actions">
+            <button id="close-summary-modal" type="button" class="secondary">Close</button>
+          </div>
+        </div>
+        <p id="summary-modal-target" class="muted"></p>
+        <div id="summary-modal-body"></div>
+      </div>
+    </div>
+
+    <div id="assignment-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="assignment-modal-title">
+      <div class="modal-card narrow">
+        <div class="modal-head">
+          <h2 id="assignment-modal-title">Assign City Worker</h2>
+          <button id="close-assignment-modal" type="button" class="secondary">Close</button>
+        </div>
+        <p id="assignment-modal-target" class="muted"></p>
+        <form id="assignment-form" class="stack">
+          <input type="hidden" id="assignment-property-id" />
+          <label>
+            Team
+            <input id="assignment-team" placeholder="e.g., South District" />
+          </label>
+          <label>
+            Worker
+            <input id="assignment-worker" placeholder="Inspector name" />
+          </label>
+          <label>
+            Notes
+            <textarea id="assignment-notes" rows="3" placeholder="Next step / coordination notes"></textarea>
+          </label>
+          <button type="submit">Save Assignment</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="score-info-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="score-info-title">
+      <div class="modal-card narrow">
+        <div class="modal-head">
+          <h2 id="score-info-title">How Score Is Calculated</h2>
+          <button id="close-score-info-modal" type="button" class="secondary">Close</button>
+        </div>
+        <p>
+          The risk score is normalized to <strong>0-100</strong>. A higher score means the property should be inspected sooner.
+        </p>
+        <ul class="profile-list">
+          <li>Complaints per unit: up to 24 points</li>
+          <li>Repeat violations per unit: up to 14 points</li>
+          <li>Health-risk factors (lead risk, asthma complications, utility shutoffs), adjusted by units: up to 14 points</li>
+          <li>Rental license registration/currentness: up to 6 points</li>
+          <li>Days since last inspection: up to 14 points</li>
+          <li>Open-case age and open-case burden per unit: up to 10 points</li>
+          <li>Complaint severity and issue mix per unit: up to 10 points</li>
+          <li>Philadelphia HQS inspection domains (safety, sanitary, electrical, structural, thermal, air quality): up to 8 points</li>
+        </ul>
+        <p>
+          Priority labels use the normalized score:
+          <strong>Low</strong> (&lt;48),
+          <strong>Medium</strong> (48-59.9),
+          <strong>High</strong> (60-77.9),
+          <strong>Criterial</strong> (78+).
+          Raw component totals are capped at 100 for final scoring.
+        </p>
+      </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
